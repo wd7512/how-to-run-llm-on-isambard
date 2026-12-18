@@ -544,11 +544,29 @@ python3 scripts/build_site.py                     # regenerates docs/data.js and
 | `00_setup_login_node.sh`, `01_download.sbatch` | step 1: venv, then the pinned-revision download job (skipped if already done) |
 | `02_build_container.sbatch` | step 2: the pinned image, plus a check that vLLM knows the model's architecture |
 | `03_serve.sh`, `03_serve.sbatch`, `node_entry.sh` | step 3 and 4: nodes, GPUs and time cap from the model's file; sets the environment; starts vLLM; smoke test; benchmark; signals the other nodes to stop |
+| `check_agent_api.py` | with `MODE=check`: whether the server works for a coding agent (streamed and parallel tool calls, tool results, usage, prefix cache) |
 | `scripts/models/<name>.env` | one small file per model: repo, pinned commit, nodes, GPUs, layout, vLLM flags |
 
 Everything that affects a result is pinned or recorded: the image by digest (vLLM 0.33.0, torch 2.14, CUDA 13.0), each model by
 Hugging Face commit, the benchmark by seed and token lengths, and each run saves its own metadata, effective command and measured
 token counts under `logs/run_<jobid>/`. The serve job has a hard time cap so a hang cannot burn more than the cap.
+
+**Other modes.** `03_serve.sh` also takes `MODE` (default `bench`, the benchmark above):
+
+```bash
+MODE=check MODEL=dsv41-1214 bash scripts/03_serve.sh     # serve, run scripts/check_agent_api.py, stop
+MODE=serve MODEL=dsv41-1214 TIME_LIMIT_OVERRIDE=12:00:00 bash scripts/03_serve.sh   # stay up for other jobs
+touch logs/run_<jobid>/STOP                               # ends a MODE=serve job before its time cap
+```
+
+`MODE=check` writes `logs/run_<jobid>/agent_api.json`: one verdict per check (`pass`, `fail`, or `info` for a model's own
+choice, such as how many tool calls it makes at once). `MODE=serve` writes the server's address to `logs/run_<jobid>/endpoint`;
+whether anything outside the job can reach that address is a network question (on 2026-12-18 nothing on Isambard 3 could reach
+Isambard-AI at all). Only these two modes
+take `MAX_LEN_OVERRIDE` (for example `1048576`), `SERVE_EXTRA_ARGS` (more vLLM flags, for example
+`--enable-prompt-tokens-details`, without which usage reports no cached tokens) and `TIME_LIMIT_OVERRIDE`, so a benchmark
+result always comes from the model's file. `run.sh` and `collect_results.py` refuse other modes. With data-parallel replicas
+each keeps its own prefix cache, so a request that repeats a prefix is cached only when it reaches the same replica.
 
 **Adding a model:** copy a file in `scripts/models/`, set the repo, `MODEL_REVISION`, `ARCH` (from the model's `config.json`),
 `NODES`, `GPUS`, `TP`, `DP_PER_NODE`, `EP`, `TIME_LIMIT` and the flags from the model's vLLM recipe; add its description and

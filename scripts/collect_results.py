@@ -64,6 +64,8 @@ def main():
                 download = d; break
     run = os.path.join(LOGS, "run_%s" % serve)
     meta = json.load(open(os.path.join(run, "meta.json")))
+    if meta.get("mode", "bench") != "bench":
+        sys.exit("serve job %s ran MODE=%s, not the benchmark: nothing to collect" % (serve, meta["mode"]))
     results = []
     for c in (1, 16, 64):
         b = json.load(open(os.path.join(run, "c%d.json" % c)))

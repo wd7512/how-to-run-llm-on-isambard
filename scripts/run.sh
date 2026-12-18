@@ -5,6 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 source scripts/config.sh
+[ "$MODE" = bench ] || { echo "run.sh runs the benchmark; for MODE=$MODE submit with: MODE=$MODE bash scripts/03_serve.sh"; exit 1; }
 mkdir -p logs
 
 module load cray-python/3.11.7 2>/dev/null || true

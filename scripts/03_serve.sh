@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 source scripts/config.sh
 mkdir -p logs
 sbatch --parsable --nodes="$NODES" --gpus-per-node="$GPUS" --time="$TIME_LIMIT" \
-       ${DEPENDENCY:+--dependency="$DEPENDENCY"} --job-name="serve-$MODEL" scripts/03_serve.sbatch
+       ${DEPENDENCY:+--dependency="$DEPENDENCY"} --job-name="$([ "$MODE" = bench ] && echo serve || echo "$MODE")-$MODEL" scripts/03_serve.sbatch

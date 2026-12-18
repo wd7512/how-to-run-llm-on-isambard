@@ -78,7 +78,7 @@ print(json.dumps({"serve_command": clean(os.environ["SERVE_CMD"]), "worker_comma
   "served_name": os.environ["SERVED_NAME"], "vllm": vllm.__version__, "torch": torch.__version__, "cuda": torch.version.cuda,
   "image": os.environ["IMAGE_REF"], "job_id": os.environ["SLURM_JOB_ID"], "nodes": int(os.environ["NODES"]),
   "gpus_per_node": int(os.environ["GPUS"]), "tp": int(os.environ["TP"]), "dp_per_node": int(os.environ["DP_PER_NODE"]),
-  "ep": os.environ["EP"] == "1", "max_model_len": int(os.environ["MAX_LEN"]), "extra_args": os.environ["VLLM_EXTRA_ARGS"]}, indent=2))
+  "ep": os.environ["EP"] == "1", "max_model_len": int(os.environ["MAX_LEN"]), "extra_args": os.environ["VLLM_EXTRA_ARGS"], "mode": os.environ["MODE"]}, indent=2))
 PY
 
   curl -s localhost:8000/v1/chat/completions -H "Content-Type: application/json" \
@@ -89,6 +89,16 @@ PY
   grep -q '"error"' "$RUN_DIR/smoke.json" && curl -s localhost:8000/v1/completions -H "Content-Type: application/json" \
     -d '{"model":"'$SERVED_NAME'","prompt":"Hello, my name is","max_tokens":32}' | tee "$RUN_DIR/smoke_completions.json" && echo
 
+  if [ "$MODE" = check ]; then
+    # Agent-API check (streamed tool calls, parallel calls, tool results, usage, prefix cache) against this server only.
+    python3 "$REPO_DIR/scripts/check_agent_api.py" --model "$SERVED_NAME" --out "$RUN_DIR/agent_api.json" 2>&1 \
+      | tee "$RUN_DIR/agent_api.txt"
+  elif [ "$MODE" = serve ]; then
+    # Stay up for other jobs. The address is this node's; whether another machine can reach it depends on the network.
+    echo "http://$VLLM_HOST_IP:8000/v1" > "$RUN_DIR/endpoint"
+    echo "=== serving $SERVED_NAME at $(cat "$RUN_DIR/endpoint") until $RUN_DIR/STOP exists or the job ends ==="
+    while kill -0 $SP 2>/dev/null && [ ! -f "$RUN_DIR/STOP" ]; do sleep 30; done
+  else
   # The benchmark. Fixed workload: random prompts of exactly 1024 input tokens, 256 output tokens, seed 0.
   # Results are saved as JSON (cN.json) with the measured token counts, not scraped from text.
   for C in 1 16 64; do
@@ -99,6 +109,7 @@ PY
       --save-result --result-dir "$RUN_DIR" --result-filename "c$C.json" 2>&1 \
       | grep -E "Output token throughput|Mean TPOT|Mean TTFT|Successful|Failed"
   done
+  fi
 
   # Tell the other nodes to stop, then stop our server. (scancel does not exist inside the container.)
   touch "$RUN_DIR/DONE"

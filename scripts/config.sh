@@ -9,6 +9,20 @@ export MODEL="${MODEL:-dsv41}"
 _CFG_DIR="$(dirname "${BASH_SOURCE[0]}")"
 # shellcheck disable=SC1090
 source "$_CFG_DIR/models/$MODEL.env" || { echo "unknown MODEL=$MODEL (see scripts/models/)"; return 1; }
+
+# MODE: bench (default; the benchmark this guide reports), check (scripts/check_agent_api.py against the server, then
+# stop) or serve (stay up for other jobs until logs/run_<job>/STOP exists or the time cap). Only check and serve take
+# MAX_LEN_OVERRIDE, SERVE_EXTRA_ARGS (more vLLM flags) and TIME_LIMIT_OVERRIDE, so a benchmark always uses the model file.
+export MODE="${MODE:-bench}"
+case "$MODE" in bench|check|serve) ;; *) echo "MODE must be bench, check or serve (got $MODE)"; return 1 ;; esac
+if [ "$MODE" = bench ]; then
+  [ -z "${MAX_LEN_OVERRIDE:-}${SERVE_EXTRA_ARGS:-}${TIME_LIMIT_OVERRIDE:-}" ] \
+    || { echo "MAX_LEN_OVERRIDE, SERVE_EXTRA_ARGS and TIME_LIMIT_OVERRIDE need MODE=check or MODE=serve"; return 1; }
+else
+  [ -n "${MAX_LEN_OVERRIDE:-}" ] && export MAX_LEN="$MAX_LEN_OVERRIDE"
+  [ -n "${SERVE_EXTRA_ARGS:-}" ] && export VLLM_EXTRA_ARGS="$VLLM_EXTRA_ARGS $SERVE_EXTRA_ARGS"
+  [ -n "${TIME_LIMIT_OVERRIDE:-}" ] && export TIME_LIMIT="$TIME_LIMIT_OVERRIDE"
+fi
 export MODEL_DIR="$SCRATCHDIR/models/$(basename "$MODEL_REPO")"
 
 # Pinned arm64 image (vllm/vllm-openai:latest as pulled on 2026-11-15: vLLM 0.33.0,
