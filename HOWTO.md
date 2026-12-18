@@ -85,6 +85,7 @@ What fit where (measured):
 | 4 | 1 | [Qwen3.8-Flash-Next](#qwen38flash) | 61 GiB | 6.4 | TP4 x DP1 + expert-parallel, 1 node(s) |
 | 4 | 1 | [MiMo-V2.6-Flash](#mimo26) | 42 GiB | 16.5 | TP4 x DP1, 1 node(s) |
 | 4 | 1 | [Nemotron 3.5 Super VL](#nemotron35) | 58 GiB | 16.8 | TP4 x DP1, 1 node(s) |
+| 8 | 2 | [DeepSeek-V4.1-Flash-1214](#dsv41-1214) | 39 GiB | 48.5 | TP4 x DP2 + expert-parallel, 2 node(s) |
 | 8 | 2 | [DeepSeek-V4.1-Flash](#dsv41) | 39 GiB | 48.5 | TP4 x DP2 + expert-parallel, 2 node(s) |
 | 8 | 2 | [GLM-5.3-Flash](#glm53) | 42 GiB | 13.2 | TP4 x DP2 + expert-parallel, 2 node(s) |
 <!-- END:fit-table -->
@@ -122,6 +123,7 @@ Environment variables set inside the container (all in `node_entry.sh`):
 | `MODEL=` | Model | Weights | GPUs | Output tok/s, 1 / 64 users | GPU-hours to run the benchmark | Vals Index | AA Index | GPU-hours to reproduce | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | `dsv41` | [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017) | 510 GB | 8 | 47 / 1,446 | 0.101 | 61.26% | 33 | ~1.37 | worked |
+| `dsv41-1214` | [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) | 510 GB | 8 | 48 / 1,455 | 0.100 | n/a | n/a | ~1.40 | worked |
 | `glm53` | [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) | 328 GB | 8 | 7.3 / 449 | 0.324 | 50.86% | 28 | ~2.14 | eager only |
 | `qwen38` | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | 55.6 GB | 1 | 57 / 1,421 | 0.013 | n/a | 20 | ~0.39 | worked |
 | `flint` | [Flint 40B-A2.5B](https://huggingface.co/RecursiveSI/flint) | 79.6 GB | 2 | 194 / 3,983 | 0.009 | n/a | n/a | ~0.40 | worked |
@@ -175,6 +177,43 @@ Measured: 47.1 output tok/s for one user, 1,446 at 64 users; **0.101 GPU-hours t
 - vLLM puts the ~196B-parameter Engram embedding tables in pinned host RAM by itself (about 24 GiB per rank).
 - Ray is not in the vLLM image, so the run uses vLLM's built-in multi-node data-parallel mode.
 - The preset's `deepseek_v41` reasoning and tool-call parsers fix the stray `&lt;/think&gt;` that the first, parser-less run showed at the start of replies.
+
+### dsv41-1214
+
+**DeepSeek-V4.1-Flash-1214** ([deepseek-ai/DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214), revision `1589ebaad349`). `DeepSeek-V4.1-Flash-1214`: the 2026-12-14 update of `dsv41`. Its `config.json`, tokenizer and weight index (510 GB, 48 shards, FP8 with FP4 experts, 1M-token context) are identical to 1017's, so the preset is dsv41's with only the repo and pinned commit changed. Needs 2 nodes (8 GPUs).
+
+```bash
+MODEL=dsv41-1214 bash scripts/run.sh               # 2 node(s) x 4 GPU(s), time cap 00:19:00
+MODEL=dsv41-1214 python3 scripts/collect_results.py   # when the serve job has finished
+```
+
+What the head node ran (recorded by the run):
+
+```bash
+vllm serve <model-dir> \
+  --served-model-name dsv41-1214 \
+  --tensor-parallel-size 4 \
+  --data-parallel-size 2 \
+  --data-parallel-size-local 1 \
+  --data-parallel-address <head-node> \
+  --data-parallel-rpc-port 13345 \
+  --enable-expert-parallel \
+  --max-model-len 262144 \
+  --max-num-seqs 64 \
+  --gpu-memory-utilization 0.90 \
+  --trust-remote-code \
+  --tool-call-parser deepseek_v41 \
+  --enable-auto-tool-choice \
+  --reasoning-parser deepseek_v41 \
+  --port 8000
+```
+
+Measured: 48.0 output tok/s for one user, 1,455 at 64 users; **0.100 GPU-hours to run the benchmark** (the 64-user run: 256 requests of 1,024 input + 256 output tokens = 262,144 input / 65,536 output tokens, 45 s on 8 GPU(s)); ~1.40 GPU-hours to reproduce. Layout: TP4 x DP2 + expert-parallel, 2 node(s).
+
+- Same layout, flags and image as dsv41, and the same load footprint: 39.01 GiB of weights per GPU, 12.7M KV-cache tokens (48.5 concurrent 262k contexts). Output throughput against dsv41's run: +1.9% at 1 user, −9.3% at 16, +0.7% at 64 (one run each, so the 16-user gap may be run-to-run noise).
+- Prompt format: vLLM 0.33 renders V4.1 prompts with its own encoder (`tokenizers/deepseek_v41_encoding.py`), not the repo's Jinja template, which 1214's README calls reference only. That encoder reproduces all five of DeepSeek's 1214 `encoding/tests` cases exactly, and the expected outputs are the same as 1017's.
+- `reasoning_effort` `high` (also the default when none is sent) renders as "Reasoning Effort: 75"; `max` is 100 and `low` is 50.
+- vLLM accepts earlier reasoning under either `reasoning` or `reasoning_content` and puts it back in the prompt; DeepSeek's reference encoder reads only `reasoning_content`.
 
 ### glm53
 

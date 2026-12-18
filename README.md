@@ -16,6 +16,7 @@ throughput to expect, and what node setup each model needs**, with ten models me
 | `MODEL=` | Model | Weights | GPUs | Output tok/s, 1 / 64 users | GPU-hours to run the benchmark | Vals Index | AA Index | GPU-hours to reproduce | Status |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|
 | `dsv41` | [DeepSeek-V4.1-Flash](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017) | 510 GB | 8 | 47 / 1,446 | 0.101 | 61.26% | 33 | ~1.37 | worked |
+| `dsv41-1214` | [DeepSeek-V4.1-Flash-1214](https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214) | 510 GB | 8 | 48 / 1,455 | 0.100 | n/a | n/a | ~1.40 | worked |
 | `glm53` | [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash) | 328 GB | 8 | 7.3 / 449 | 0.324 | 50.86% | 28 | ~2.14 | eager only |
 | `qwen38` | [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | 55.6 GB | 1 | 57 / 1,421 | 0.013 | n/a | 20 | ~0.39 | worked |
 | `flint` | [Flint 40B-A2.5B](https://huggingface.co/RecursiveSI/flint) | 79.6 GB | 2 | 194 / 3,983 | 0.009 | n/a | n/a | ~0.40 | worked |

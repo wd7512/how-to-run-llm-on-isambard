@@ -136,6 +136,127 @@ window.SITE = {
    "image_ref": null
   },
   {
+   "order": 1.5,
+   "label": "DeepSeek-V4.1-Flash-1214",
+   "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+   "weights_gb": 510,
+   "summary": "dsv41's 2026-12-14 update: same architecture and weights layout",
+   "status": "worked",
+   "description": "<code>DeepSeek-V4.1-Flash-1214</code>: the 2026-12-14 update of <a href=\"#dsv41\">dsv41</a>. Its <code>config.json</code>, tokenizer and weight index (510 GB, 48 shards, FP8 with FP4 experts, 1M-token context) are identical to 1017's, so the preset is dsv41's with only the repo and pinned commit changed. Needs 2 nodes (8 GPUs).",
+   "notes": [
+    "Same layout, flags and image as dsv41, and the same load footprint: 39.01 GiB of weights per GPU, 12.7M KV-cache tokens (48.5 concurrent 262k contexts). Output throughput against dsv41's run: +1.9% at 1 user, \u22129.3% at 16, +0.7% at 64 (one run each, so the 16-user gap may be run-to-run noise).",
+    "Prompt format: vLLM 0.33 renders V4.1 prompts with its own encoder (<code>tokenizers/deepseek_v41_encoding.py</code>), not the repo's Jinja template, which 1214's README calls reference only. That encoder reproduces all five of DeepSeek's 1214 <code>encoding/tests</code> cases exactly, and the expected outputs are the same as 1017's.",
+    "<code>reasoning_effort</code> <code>high</code> (also the default when none is sent) renders as \"Reasoning Effort: 75\"; <code>max</code> is 100 and <code>low</code> is 50.",
+    "vLLM accepts earlier reasoning under either <code>reasoning</code> or <code>reasoning_content</code> and puts it back in the prompt; DeepSeek's reference encoder reads only <code>reasoning_content</code>."
+   ],
+   "caveats": [],
+   "key": "dsv41-1214",
+   "nodes": 2,
+   "gpus_per_node": 4,
+   "gpus": 8,
+   "time_cap": "00:19:00",
+   "revision": "1589ebaad349c28fa53ee02584ff0b48c1728522",
+   "date": "2026-12-18",
+   "layout": "TP4 x DP2 + expert-parallel, 2 node(s)",
+   "software": {
+    "vllm": "0.33.0",
+    "torch": "2.14.0+cu130",
+    "cuda": "13.0",
+    "image": "docker://vllm/vllm-openai@sha256:e3481489818d3e563cae517b84ab959cc8b69f85a9fbb771c189140131ffc65c"
+   },
+   "workload": {
+    "tool": "vllm bench serve",
+    "dataset": "random",
+    "input_tokens_per_request": 1024,
+    "output_tokens_per_request": 256,
+    "seed": 0,
+    "requests_per_level": "4 x concurrency"
+   },
+   "load": {
+    "weights_gib_per_gpu": 39.01,
+    "load_seconds": 121,
+    "kv_cache_tokens": 12723972,
+    "max_concurrency_at_262144_ctx": 48.54
+   },
+   "results": [
+    {
+     "concurrency": 1,
+     "requests": 4,
+     "failed": 0,
+     "output_tok_s": 48.04,
+     "mean_ttft_ms": 243.82,
+     "mean_tpot_ms": 19.94,
+     "total_input_tokens": 4096,
+     "total_output_tokens": 1024,
+     "duration_s": 21.3
+    },
+    {
+     "concurrency": 16,
+     "requests": 64,
+     "failed": 0,
+     "output_tok_s": 510.02,
+     "mean_ttft_ms": 770.98,
+     "mean_tpot_ms": 28.44,
+     "total_input_tokens": 65536,
+     "total_output_tokens": 16384,
+     "duration_s": 32.1
+    },
+    {
+     "concurrency": 64,
+     "requests": 256,
+     "failed": 0,
+     "output_tok_s": 1455.17,
+     "mean_ttft_ms": 1083.27,
+     "mean_tpot_ms": 39.84,
+     "total_input_tokens": 262144,
+     "total_output_tokens": 65536,
+     "duration_s": 45.0
+    }
+   ],
+   "cost_metric": {
+    "definition": "GPUs / output_tok_s / 3600 * 1e6, from the 64-concurrent-user run",
+    "run_requests": 256,
+    "run_input_tokens": 262144,
+    "run_output_tokens": 65536,
+    "run_duration_s": 45.0,
+    "gpus": 8,
+    "run_gpu_hours": 0.1,
+    "gpu_hours_per_1m_output_tokens": 1.527
+   },
+   "gpu_hours": {
+    "download": 0.138,
+    "build": 0.29,
+    "serve": 0.973,
+    "total": 1.4,
+    "notes": [
+     "container build cost is the measured shared build (this run reused the image)"
+    ]
+   },
+   "provenance": {},
+   "test_gpuh": 0.1,
+   "test_s": 45.0,
+   "vllm_args": "--trust-remote-code --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41",
+   "repeat_pct": null,
+   "serve_command": "vllm serve <model-dir> --served-model-name dsv41-1214 --tensor-parallel-size 4 --data-parallel-size 2 --data-parallel-size-local 1 --data-parallel-address <head-node> --data-parallel-rpc-port 13345 --enable-expert-parallel --max-model-len 262144 --max-num-seqs 64 --gpu-memory-utilization 0.90 --trust-remote-code --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 --port 8000",
+   "worker_command": "vllm serve <model-dir> --served-model-name dsv41-1214 --tensor-parallel-size 4 --data-parallel-size 2 --data-parallel-size-local 1 --data-parallel-address <head-node> --data-parallel-rpc-port 13345 --enable-expert-parallel --max-model-len 262144 --max-num-seqs 64 --gpu-memory-utilization 0.90 --trust-remote-code --tool-call-parser deepseek_v41 --enable-auto-tool-choice --reasoning-parser deepseek_v41 --headless --data-parallel-start-rank <node-rank x DP_PER_NODE>",
+   "env": {
+    "HF_HUB_OFFLINE": "1",
+    "TRITON_LIBCUDA_PATH": "/.singularity.d/libs",
+    "VLLM_ENGINE_READY_TIMEOUT_S": "3600",
+    "DG_JIT_CACHE_DIR": "/local/<node-local-cache>/deep_gemm",
+    "TRITON_CACHE_DIR": "/local/<node-local-cache>/triton",
+    "VLLM_CACHE_ROOT": "/local/<node-local-cache>/vllm",
+    "TORCHINDUCTOR_CACHE_DIR": "/local/<node-local-cache>/inductor",
+    "XDG_CACHE_HOME": "/local/<node-local-cache>/xdg"
+   },
+   "tok64": 1455.17,
+   "tok1": 48.04,
+   "vals": null,
+   "aa": null,
+   "sif": "vllm-0.33.0-arm64.sif",
+   "image_ref": null
+  },
+  {
    "order": 2,
    "label": "GLM-5.3-Flash",
    "hf": "zai-org/GLM-5.3-Flash",

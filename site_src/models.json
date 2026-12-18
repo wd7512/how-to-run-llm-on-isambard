@@ -15,6 +15,22 @@
   ],
   "caveats": []
  },
+ "dsv41-1214": {
+  "order": 1.5,
+  "label": "DeepSeek-V4.1-Flash-1214",
+  "hf": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "weights_gb": 510,
+  "summary": "dsv41's 2026-12-14 update: same architecture and weights layout",
+  "status": "worked",
+  "description": "<code>DeepSeek-V4.1-Flash-1214</code>: the 2026-12-14 update of <a href=\"#dsv41\">dsv41</a>. Its <code>config.json</code>, tokenizer and weight index (510 GB, 48 shards, FP8 with FP4 experts, 1M-token context) are identical to 1017's, so the preset is dsv41's with only the repo and pinned commit changed. Needs 2 nodes (8 GPUs).",
+  "notes": [
+   "Same layout, flags and image as dsv41, and the same load footprint: 39.01 GiB of weights per GPU, 12.7M KV-cache tokens (48.5 concurrent 262k contexts). Output throughput against dsv41's run: +1.9% at 1 user, −9.3% at 16, +0.7% at 64 (one run each, so the 16-user gap may be run-to-run noise).",
+   "Prompt format: vLLM 0.33 renders V4.1 prompts with its own encoder (<code>tokenizers/deepseek_v41_encoding.py</code>), not the repo's Jinja template, which 1214's README calls reference only. That encoder reproduces all five of DeepSeek's 1214 <code>encoding/tests</code> cases exactly, and the expected outputs are the same as 1017's.",
+   "<code>reasoning_effort</code> <code>high</code> (also the default when none is sent) renders as \"Reasoning Effort: 75\"; <code>max</code> is 100 and <code>low</code> is 50.",
+   "vLLM accepts earlier reasoning under either <code>reasoning</code> or <code>reasoning_content</code> and puts it back in the prompt; DeepSeek's reference encoder reads only <code>reasoning_content</code>."
+  ],
+  "caveats": []
+ },
  "glm53": {
   "order": 2,
   "label": "GLM-5.3-Flash",
